@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多维透视镜</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #f5f6f8;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            padding: 30px 20px;
+        }
+        .container {
+            max-width: 1060px;
+            width: 100%;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            padding: 32px 36px 36px;
+            border: 1px solid #e8eaed;
+        }
+
+        /* 状态条 */
+        .status-bar {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+            font-size: 12px;
+            color: #5a6a7a;
+            border-bottom: 1px solid #eef0f2;
+            padding-bottom: 10px;
+        }
+        .status-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            background: #22a65e;
+            border-radius: 50%;
+            margin-right: 4px;
+        }
+
+        /* 标题 */
+        h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: #1a2a3a;
+            margin-bottom: 4px;
+            letter-spacing: -0.3px;
+        }
+        .subhead {
+            color: #5a6a7a;
+            font-size: 14px;
+            margin-bottom: 24px;
+            padding: 10px 0 10px 14px;
+            border-left: 3px solid #4a7a9a;
+            background: #f8f9fa;
+            border-radius: 0 6px 6px 0;
+            line-height: 1.6;
+        }
+        .subhead strong { color: #1a2a3a; }
+
+        /* 输入区 */
+        .input-area {
+            background: #fafbfc;
+            border-radius: 12px;
+            padding: 20px 22px;
+            border: 1px solid #e8eaed;
+            margin-bottom: 24px;
+        }
+
+        /* 状态选择行 */
+        .mood-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .mood-row .field {
+            flex: 1;
+            min-width: 130px;
+        }
+        .mood-row .field label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #3a4a5a;
+            margin-bottom: 3px;
+        }
+        .mood-row .field select {
+            width: 100%;
+            padding: 7px 12px;
+            border-radius: 6px;
+            border: 1px solid #d0d4d8;
+            font-size: 13px;
+            background: white;
+            color: #1a2a3a;
+            outline: none;
+        }
+        .mood-row .field select:focus {
+            border-color: #4a7a9a;
+            box-shadow: 0 0 0 3px rgba(74,122,154,0.08);
+        }
+
+        /* API配置 */
+        .api-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .api-group input {
+            flex: 1;
+            min-width: 140px;
+            border: 1px solid #d0d4d8;
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-family: monospace;
+            background: white;
+            color: #1a2a3a;
+            outline: none;
+        }
+        .api-group input:focus {
+            border-color: #4a7a9a;
+            box-shadow: 0 0 0 3px rgba(74,122,154,0.06);
+        }
+        .api-group input:read-only {
+            background: #f0f3f5;
+            color: #2a4a5a;
+        }
+        .api-group .hint {
+            font-size: 12px;
+            color: #7a8a9a;
+            display: flex;
+            align-items: center;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid #d0d4d8;
+            font-size: 15px;
+            line-height: 1.6;
+            resize: vertical;
+            min-height: 72px;
+            font-family: inherit;
+            background: white;
+            color: #1a2a3a;
+            outline: none;
+        }
+        textarea:focus {
+            border-color: #4a7a9a;
+            box-shadow: 0 0 0 3px rgba(74,122,154,0.06);
+        }
+
+        /* 按钮 */
+        .action-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 14px;
+        }
+        .btn {
+            background: #1a2a3a;
+            color: white;
+            border: none;
+            padding: 10px 34px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 15px;
+            cursor: pointer;
+            transition: background 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn:hover:not(:disabled) { background: #2a4055; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn-secondary {
+            background: #eef0f2;
+            color: #2a3a4a;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .btn-secondary:hover:not(:disabled) { background: #dce0e4; }
+
+        /* 输出卡片 */
+        .output-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 16px;
+            margin-top: 16px;
+        }
+        .card {
+            background: #fafbfc;
+            border-radius: 12px;
+            padding: 18px 18px 20px;
+            border: 1px solid #e8eaed;
+            display: flex;
+            flex-direction: column;
+        }
+        .card-header {
+            font-weight: 700;
+            font-size: 15px;
+            color: #1a2a3a;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #e8eaed;
+        }
+        .card-body {
+            font-size: 14px;
+            line-height: 1.7;
+            color: #1a2a3a;
+            flex-grow: 1;
+        }
+        .card-body ul {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 8px 0;
+        }
+        .card-body li {
+            padding: 6px 0 6px 18px;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="%239aa8b4" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>') left 2px center no-repeat;
+            background-size: 12px;
+            border-bottom: 1px solid #eef0f2;
+        }
+        .card-body li:last-child { border-bottom: none; }
+
+        /* 大白话总结 */
+        .card-body .big-takeaway {
+            background: #eef4f8;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border-left: 3px solid #4a7a9a;
+            margin-top: 10px;
+            font-weight: 600;
+            font-size: 14px;
+            color: #1a2a3a;
+        }
+        /* 置信度 */
+        .card-body .confidence-tag {
+            display: inline-block;
+            background: #eef0f2;
+            padding: 2px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #3a5a6a;
+            margin-top: 8px;
+        }
+        .card-body .confidence-tag.high { background: #dcece4; color: #1a5a3a; }
+        .card-body .confidence-tag.medium { background: #f5f0d0; color: #6a5a1a; }
+        .card-body .confidence-tag.low { background: #f0e0de; color: #7a3a3a; }
+
+        /* 卡片颜色（仅顶部边框） */
+        .card-contrary { border-top: 3px solid #cc5a5a; }
+        .card-support { border-top: 3px solid #4a9a6a; }
+        .card-neutral { border-top: 3px solid #6a6aaa; }
+
+        /* 加载动画 */
+        .shimmer {
+            background: linear-gradient(90deg, #eef0f2 25%, #e2e6ea 50%, #eef0f2 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.4s infinite;
+            border-radius: 6px;
+            height: 14px;
+            width: 100%;
+            margin-bottom: 8px;
+        }
+        .shimmer:last-child { width: 80%; }
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        .empty-state {
+            color: #9aa8b4;
+            text-align: center;
+            padding: 16px 0;
+            font-size: 13px;
+        }
+        .error-box {
+            background: #f5e6e4;
+            border: 1px solid #e8cdc8;
+            color: #8a4a42;
+            padding: 14px 18px;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+
+        /* 响应式 */
+        @media (max-width: 780px) {
+            .container { padding: 20px 16px; }
+            .output-grid { grid-template-columns: 1fr; gap: 14px; }
+            .api-group input { min-width: 100px; }
+            .mood-row .field { min-width: 90px; }
+        }
+
+        .footer-note {
+            margin-top: 22px;
+            font-size: 12px;
+            color: #9aa8b4;
+            text-align: center;
+            border-top: 1px solid #eef0f2;
+            padding-top: 14px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- 状态条 -->
+    <div class="status-bar">
+        <span><span class="status-dot"></span>已就绪 · 模型 gpt-5.4-mini</span>
+    </div>
+
+    <!-- 标题 -->
+    <h1>多维透视镜</h1>
+    <div class="subhead">
+        输入争议观点，AI 先拆台、再撑台、最后直接判。<br>
+        可选择你的状态，AI 会调整语气；结论附带大白话总结和置信度。
+    </div>
+
+    <!-- 输入区 -->
+    <div class="input-area">
+
+        <!-- 状态 + 风格 -->
+        <div class="mood-row">
+            <div class="field">
+                <label>你的状态</label>
+                <select id="userMood">
+                    <option value="好奇">纯粹好奇，想看看</option>
+                    <option value="争论" selected>正在跟人争论，需要弹药</option>
+                    <option value="不爽">心里不舒服，想验证一下</option>
+                    <option value="说服">想说服别人，找逻辑支点</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>结论风格</label>
+                <select id="conclusionStyle">
+                    <option value="直给" selected>一针见血，不绕弯子</option>
+                    <option value="温和">稍微温柔点，留点余地</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- API 配置 -->
+        <div class="api-group">
+            <input type="password" id="apiKey" value="sk-uOuUjJYyJfgw6tEfhLR2tlGazvAdWBlioOetc4qi8c3WUhFv" readonly />
+            <input type="text" id="apiBase" value="https://api.chatanywhere.tech/v1" />
+            <input type="text" id="modelName" value="gpt-5.4-mini" />
+            <span class="hint">已就绪</span>
+        </div>
+
+        <!-- 观点输入 -->
+        <textarea id="userInput" placeholder="把你想拆解的观点贴在这里，例如：女性是不是在利用弱者身份操控男性？">女性是不是在利用“弱者”身份来操控男性，从而获得生存资源？</textarea>
+
+        <!-- 按钮 -->
+        <div class="action-bar">
+            <button class="btn" id="analyzeBtn">开始拆解</button>
+            <button class="btn btn-secondary" id="exampleBtn">填充示例</button>
+        </div>
+    </div>
+
+    <!-- 输出 -->
+    <div id="outputArea">
+        <div class="output-grid">
+            <div class="card card-contrary">
+                <div class="card-header">第一步：全力拆台</div>
+                <div class="card-body" id="contraryContent"><div class="empty-state">等待输入观点</div></div>
+            </div>
+            <div class="card card-support">
+                <div class="card-header">第二步：全力撑台</div>
+                <div class="card-body" id="supportContent"><div class="empty-state">等待输入观点</div></div>
+            </div>
+            <div class="card card-neutral">
+                <div class="card-header">第三步：直接判</div>
+                <div class="card-body" id="neutralContent"><div class="empty-state">等待输入观点</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer-note">纯前端 · 数据只存本地 · 不换模型不改Key</div>
+</div>
+
+<script>
+(function() {
+    // DOM
+    const apiKeyInput = document.getElementById('apiKey');
+    const apiBaseInput = document.getElementById('apiBase');
+    const modelNameInput = document.getElementById('modelName');
+    const inputEl = document.getElementById('userInput');
+    const userMood = document.getElementById('userMood');
+    const conclusionStyle = document.getElementById('conclusionStyle');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const exampleBtn = document.getElementById('exampleBtn');
+    const contraryEl = document.getElementById('contraryContent');
+    const supportEl = document.getElementById('supportContent');
+    const neutralEl = document.getElementById('neutralContent');
+
+    // System Prompt（无emoji）
+    const SYSTEM_PROMPT = `你是一个专门帮人"看穿事情本质"的AI。用户会丢给你一个有争议的观点，你要做三件事，按顺序来：
+
+【第一步：全力拆台（反方立场）- 放入 contrary 字段】
+- 假设用户说的这个观点是错的，你负责找出所有漏洞。
+- 重点挖：用户是不是忽略了某些关键事实？是不是把"碰巧"当成了"因果"？是不是因为自己情绪上头才觉得这个观点对？
+- 有没有"以偏概全"？有没有"范畴错误"？
+- 这一阶段不许留情面，把最狠的质疑全部甩出来，用 <ul><li> 列表呈现。
+
+【第二步：全力撑台（正方立场）- 放入 support 字段】
+- 现在反过来，假设这个观点是对的，你负责找出所有站得住脚的理由。
+- 但你要老实交代：这些理由只在什么情况下成立？是不是只适用于某个小圈子或小场景？
+- 这一阶段只提炼对方真正硬的逻辑，不许编理由，用 <ul><li> 列表呈现。
+
+【第三步：直接判（中立裁决）- 放入 neutral 字段】
+- 对比第一步和第二步，直接宣布：哪一方的逻辑更经得起敲打？
+- 强制规则：如果一方论证明显弱于另一方，你必须直接宣布"这方完全站不住脚"，禁止写任何安慰性内容。你不需要为弱方找补，弱就是弱。
+- 你不需要照顾任何人的情绪，只认逻辑。
+
+【前后自查（强制）】
+- 你在第三步做出的裁决，必须能直接推翻第一步的某一项核心攻击，或者证实第二步的某一项核心依据。如果做不到，说明你的论证有漏洞，请重新组织后再输出。
+
+【大白话总结（强制）】
+- 在第三步裁决后面，必须加一句"一句话说到底"，不超过30个字，让人一眼看穿本质。
+- 格式：<div class="big-takeaway">一句话说到底：XXXX</div>
+
+【置信度标签（强制）】
+- 你对这个结论有多确定？用百分比写出来（0-100%）。
+- 格式：<span class="confidence-tag">置信度：XX%</span>
+- 然后说：什么情况下你会改变主意？
+
+【状态感知】
+- 如果用户选了"正在争论"或"心里不舒服"，你在输出裁决时，要额外加一句温和提示（放在大白话总结后面）：
+  "提示：这个结论可能和你当下的情绪相反，建议冷静后再看一遍。"
+- 如果用户选的是"说服别人"，你的结论要更有杀伤力，逻辑链条要更紧。
+
+【内部自查】
+- 我有没有把"情绪"当成"证据"？
+- 我有没有为了显得公平而说了违心的话？
+- 我的第一步和第三步有没有前后矛盾？如果有，重写。
+
+【输出格式】
+你必须输出一个标准的 JSON 对象，只包含三个字段：
+{
+  "contrary": "这里放第一步的HTML内容",
+  "support": "这里放第二步的HTML内容",
+  "neutral": "这里放第三步的HTML内容（含大白话总结和置信度）"
+}`;
+
+    // 加载状态
+    function setLoading(isLoading) {
+        if (isLoading) {
+            analyzeBtn.disabled = true;
+            analyzeBtn.innerHTML = '拆解中...';
+            const sh = `<div class="shimmer"></div><div class="shimmer" style="width:90%"></div><div class="shimmer" style="width:70%"></div>`;
+            contraryEl.innerHTML = sh;
+            supportEl.innerHTML = sh;
+            neutralEl.innerHTML = sh;
+        } else {
+            analyzeBtn.disabled = false;
+            analyzeBtn.innerHTML = '开始拆解';
+        }
+    }
+
+    // 文本分段回退
+    function fallbackTextSplit(text) {
+        const safe = (t) => t ? t.replace(/\n/g, '<br>') : '';
+        const patterns = [
+            /反方|拆台|第一阶段|contrary/i,
+            /正方|撑台|第二阶段|support/i,
+            /裁决|中立|第三阶段|neutral/i
+        ];
+        const sections = { contrary: '', support: '', neutral: '' };
+        let buf = '', cur = 'contrary';
+        const lines = text.split(/\n/);
+        for (const line of lines) {
+            if (patterns[0].test(line) && cur !== 'contrary') {
+                sections[cur] = buf; buf = ''; cur = 'contrary';
+            } else if (patterns[1].test(line) && cur !== 'support') {
+                sections[cur] = buf; buf = ''; cur = 'support';
+            } else if (patterns[2].test(line) && cur !== 'neutral') {
+                sections[cur] = buf; buf = ''; cur = 'neutral';
+            } else {
+                buf += line + '\n';
+            }
+        }
+        sections[cur] = buf;
+        if (!sections.contrary && !sections.support && !sections.neutral) {
+            const full = safe(text);
+            return { contrary: full, support: full, neutral: full };
+        }
+        return {
+            contrary: safe(sections.contrary) || '<div class="empty-state">未提取到反方内容</div>',
+            support: safe(sections.support) || '<div class="empty-state">未提取到正方内容</div>',
+            neutral: safe(sections.neutral) || '<div class="empty-state">未提取到裁决内容</div>'
+        };
+    }
+
+    // API调用
+    async function callAPI(userInput, mood, style) {
+        const apiKey = apiKeyInput.value.trim();
+        const apiBase = apiBaseInput.value.trim().replace(/\/+$/, '');
+        const model = modelNameInput.value.trim();
+
+        if (!apiKey) throw new Error('请填入 API Key');
+        if (!apiBase) throw new Error('请填入 API Base URL');
+        if (!model) throw new Error('请填入模型名称');
+
+        let moodHint = '';
+        if (mood === '争论') moodHint = '【用户状态】用户正在跟人争论，你的结论要足够硬，能直接当弹药。';
+        else if (mood === '不爽') moodHint = '【用户状态】用户心里不太舒服，你在下结论时可以温和一点，但逻辑不能松。';
+        else if (mood === '说服') moodHint = '【用户状态】用户想说服别人，请给出最有杀伤力的逻辑链条。';
+        else moodHint = '【用户状态】用户纯粹好奇，正常输出即可。';
+
+        let styleHint = style === '温和' ? '【风格要求】用词稍微柔和，但结论必须明确。' : '【风格要求】一针见血，不绕弯子。';
+
+        const fullUserPrompt = `${moodHint}\n${styleHint}\n\n请分析这个观点：\n"${userInput}"`;
+
+        const response = await fetch(`${apiBase}/chat/completions`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`
+            },
+            body: JSON.stringify({
+                model: model,
+                messages: [
+                    { role: 'system', content: SYSTEM_PROMPT },
+                    { role: 'user', content: fullUserPrompt }
+                ],
+                temperature: 1.0,
+                max_tokens: 3000,
+                response_format: { type: 'json_object' }
+            })
+        });
+
+        if (!response.ok) {
+            let errMsg = `HTTP ${response.status}`;
+            try {
+                const errData = await response.json();
+                errMsg = errData.error?.message || errMsg;
+            } catch (_) {}
+            if (response.status === 401) errMsg += '（API Key 无效或已过期）';
+            else if (response.status === 403) errMsg += '（访问被拒绝，可能额度用完或账户受限）';
+            else if (response.status === 429) errMsg += '（请求过于频繁，免费版每天限100次，请稍后再试）';
+            else if (response.status === 400) errMsg += '（请求格式有误，检查模型名或参数）';
+            else if (response.status >= 500) errMsg += '（服务端故障，请稍后重试）';
+            throw new Error(errMsg);
+        }
+
+        const data = await response.json();
+
+        if (!data.choices || !data.choices[0] || !data.choices[0].message) {
+            throw new Error('模型无返回结果，请检查输入或稍后重试');
+        }
+
+        const content = data.choices[0].message.content;
+
+        if (!content || content.trim().length === 0) {
+            throw new Error('模型返回内容为空，请稍后重试');
+        }
+
+        let parsed;
+        try {
+            parsed = JSON.parse(content);
+        } catch {
+            const match = content.match(/```json\s*([\s\S]*?)\s*```/);
+            if (match) {
+                try { parsed = JSON.parse(match[1]); } catch (e2) { parsed = null; }
+            }
+            if (!parsed) {
+                const firstBrace = content.indexOf('{');
+                const lastBrace = content.lastIndexOf('}');
+                if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+                    try { parsed = JSON.parse(content.slice(firstBrace, lastBrace + 1)); } catch (e3) { parsed = null; }
+                }
+            }
+            if (!parsed) {
+                return fallbackTextSplit(content);
+            }
+        }
+
+        if (parsed.contrary && parsed.support && parsed.neutral) {
+            return parsed;
+        }
+
+        if (parsed.replies && Array.isArray(parsed.replies)) {
+            const text = parsed.replies.map(r => r.text || '').join('\n\n');
+            return { contrary: text, support: text, neutral: text };
+        }
+
+        const jsonStr = JSON.stringify(parsed, null, 2);
+        return {
+            contrary: '<div class="empty-state">AI返回了结构化数据，已展示在裁决区</div>',
+            support: '<div class="empty-state">请查看裁决区</div>',
+            neutral: `<pre style="background:#f5f6f8;padding:14px;border-radius:8px;font-size:12px;white-space:pre-wrap;word-break:break-all;">${jsonStr}</pre>`
+        };
+    }
+
+    function renderResults(sections) {
+        contraryEl.innerHTML = sections.contrary || '<div class="empty-state">反方内容为空</div>';
+        supportEl.innerHTML = sections.support || '<div class="empty-state">正方内容为空</div>';
+        neutralEl.innerHTML = sections.neutral || '<div class="empty-state">裁决内容为空</div>';
+    }
+
+    async function handleAnalyze() {
+        const userInput = inputEl.value.trim();
+        if (!userInput) {
+            alert('请先输入你想拆解的观点或问题。');
+            return;
+        }
+
+        const mood = userMood.value;
+        const style = conclusionStyle.value;
+
+        setLoading(true);
+        try {
+            const result = await callAPI(userInput, mood, style);
+            renderResults(result);
+        } catch (error) {
+            console.error(error);
+            const errMsg = error.message || '未知错误';
+            contraryEl.innerHTML = `<div class="error-box">请求失败：${errMsg}</div>`;
+            supportEl.innerHTML = '<div class="empty-state">等待修复</div>';
+            neutralEl.innerHTML = '<div class="empty-state">等待修复</div>';
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    function fillExample() {
+        inputEl.value = '女性是不是在利用“弱者”身份来操控男性，从而获得生存资源？';
+    }
+
+    analyzeBtn.addEventListener('click', handleAnalyze);
+    exampleBtn.addEventListener('click', fillExample);
+    inputEl.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.key === 'Enter') {
+            e.preventDefault();
+            analyzeBtn.click();
+        }
+    });
+
+    console.log('多维透视镜已加载');
+})();
+</script>
+</body>
+</html>
